@@ -1,0 +1,68 @@
+---
+title: "Create a FAB Cakes account and manage your profile details"
+description: "Register for a FAB Cakes account to save your address, track your orders, and access your full order history from your profile page."
+---
+
+A FAB Cakes account lets you place orders, view your order history, and keep your contact details and delivery address saved for future purchases. Accounts are either customer accounts or employee accounts — customers can browse and order, while employees have additional access to manage products and orders through the system.
+
+<Warning>Passwords are stored in the database. Use a unique password that you don't use on other sites.</Warning>
+
+## Registering an account
+
+<Steps>
+  <Step title="Open the registration page">
+    Navigate to the login/register page from the **Login** link in the navbar. Select the option to create a new account.
+  </Step>
+  <Step title="Enter your details">
+    Fill in the required fields:
+
+    - **Username** — your unique display name and login credential
+    - **Email** — used for account identification and communication
+    - **Password** — choose a strong, unique password
+    - **Address** — your delivery address for cake orders
+    - **Phone number** — contact number for order coordination
+
+    <Tip>Make sure your delivery address is accurate before placing an order, as it is used directly for fulfillment.</Tip>
+  </Step>
+  <Step title="Submit the form">
+    Submit the registration form. The system creates a new user record and logs you in, redirecting you to the home page.
+  </Step>
+</Steps>
+
+## Logging in
+
+Enter your username and password on the login page. The system validates your credentials against the stored record. If the username and password match, you are granted access and your session begins. If they don't match, the login attempt is rejected.
+
+## Your profile
+
+Once logged in, access your profile from the user icon in the navbar. Your profile page has two sections: **Orders** (your order history) and **Settings** (your account details).
+
+## User account fields
+
+| Field | Description |
+|-------|-------------|
+| `id` | Unique numeric identifier assigned when the account is created |
+| `username` | Your login name, shown on your profile |
+| `email` | Your email address |
+| `user_address` | Your delivery address for orders |
+| `phone_number` | Your contact phone number |
+| `employee` | Boolean flag. `true` for staff accounts, `false` for standard customer accounts |
+
+## Updating your profile
+
+From the **Settings** section of your profile, you can update your email, delivery address, and phone number. Changes are saved immediately and will apply to future orders.
+
+<Note>Your username cannot be changed after registration. If you need to change your username, contact FAB Cakes support.</Note>
+
+## Customer vs. employee accounts
+
+<CardGroup cols={2}>
+  <Card title="Customer account" icon="user">
+    Standard account for shoppers. Lets you browse the catalog, use the custom cake builder, manage your cart, and place and track orders.
+  </Card>
+  <Card title="Employee account" icon="user-tie">
+    Staff account with elevated access. Employees can manage products, view all orders, and perform administrative operations through the system.
+  </Card>
+</CardGroup>
+
+The `employee` flag on your account is set at registration and can only be changed by a system administrator.

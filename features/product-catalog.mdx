@@ -1,0 +1,76 @@
+---
+title: "Browse and search the signature cake catalog by category"
+description: "Explore FAB Cakes' full product range by category, scroll curated carousels, or search by name and description to find the perfect cake."
+---
+
+The FAB Cakes home page is your starting point for finding the right cake. When you land on the storefront, you'll see a curated "Most Loved Creations" section featuring the top five best-selling cakes, followed by scrollable carousels for Signature Cakes and Sweets & Assortments. You can also search by keyword or jump straight to a category using the navigation dropdown, which filters the catalog to show only matching products.
+
+## Categories
+
+The catalog is organized into four main categories, each accessible from the **Categories** dropdown in the navbar.
+
+<CardGroup cols={2}>
+  <Card title="Birthday Cakes" icon="cake-candles">
+    Celebration cakes designed for birthdays, available in a range of flavors and sizes.
+  </Card>
+  <Card title="Wedding Cakes" icon="heart">
+    Multi-tier and decorated cakes for weddings and formal occasions.
+  </Card>
+  <Card title="Anniversary" icon="star">
+    Elegant cakes suited for anniversaries and milestone events.
+  </Card>
+  <Card title="Sweets & Treats" icon="cookie">
+    Macarons, cupcakes, and assorted confections for smaller indulgences.
+  </Card>
+</CardGroup>
+
+Clicking any category in the dropdown navigates you to the search page filtered by that category, for example `/search.html?category=birthday`.
+
+## Searching the catalog
+
+The search function matches products against both the product name and description. Type a keyword into the search bar and the system returns all products where either field contains the term.
+
+<Tip>Try searching for a flavor like "chocolate" or "velvet" to find cakes across all categories at once.</Tip>
+
+## Product listings
+
+Each product card on the home page and search results page shows the product name, price, and a product image. Clicking **Add to Cart** adds the item directly to your local cart.
+
+## Product fields
+
+Every product in the catalog has the following data fields:
+
+<CardGroup cols={2}>
+  <Card title="id" icon="fingerprint">
+    Unique numeric identifier for the product.
+  </Card>
+  <Card title="name" icon="tag">
+    The display name shown on product cards and in search results.
+  </Card>
+  <Card title="price" icon="dollar-sign">
+    Base retail price as a decimal value.
+  </Card>
+  <Card title="image" icon="image">
+    URL or path to the product's photo, shown on cards and detail views.
+  </Card>
+  <Card title="description" icon="align-left">
+    A short text description, also used for keyword search matching.
+  </Card>
+  <Card title="stockQuantity" icon="boxes-stacked">
+    Current number of units available.
+  </Card>
+  <Card title="productCategory" icon="folder">
+    Numeric ID referencing the product's category (birthday, wedding, anniversary, or sweets).
+  </Card>
+  <Card title="customCake" icon="paintbrush">
+    Boolean flag. When true, the product is a configurable custom cake rather than a fixed catalog item.
+  </Card>
+</CardGroup>
+
+## Category navigation
+
+The **Categories** dropdown in the navbar lists all available product categories. Selecting a category redirects you to the search results page with a `category` query parameter pre-filled, so you can browse a filtered view without entering a search term.
+
+On the home page, the Signature Cakes carousel and Sweets & Assortments carousel each display their respective product segments with horizontal scrolling and previous/next arrow controls.
+
+<Note>The "Most Loved Creations" section on the home page shows a fixed selection of the top five best-selling products from the server, not a filtered category view.</Note>

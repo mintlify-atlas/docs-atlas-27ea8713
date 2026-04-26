@@ -1,0 +1,72 @@
+---
+title: "FAB Cakes: Custom Cake Ordering and Design Platform"
+description: "FAB Cakes is a Spring Boot web application for browsing premium cakes and designing fully custom orders with real-time pricing and personalization options."
+---
+
+FAB Cakes is a full-stack cake ordering platform built with Spring Boot MVC, JSP views, and a MySQL database. Customers can browse the signature cake catalog, design custom cakes with a step-by-step builder, manage their cart, and track orders — all through a modern, responsive web interface.
+
+<CardGroup cols={2}>
+  <Card title="Set up the project" icon="wrench" href="/getting-started/setup">
+    Clone the repository, configure the database connection, and get the application running
+  </Card>
+  <Card title="Run locally" icon="play" href="/getting-started/running-locally">
+    Start the Spring Boot server and explore the app in your browser
+  </Card>
+  <Card title="Explore features" icon="star" href="/features/product-catalog">
+    Browse the product catalog, custom cake builder, shopping cart, and user account features
+  </Card>
+  <Card title="Developer reference" icon="code" href="/reference/repositories">
+    Repository classes, DTOs, and controllers for extending the application
+  </Card>
+</CardGroup>
+
+## What FAB Cakes offers
+
+FAB Cakes combines a curated product catalog with a flexible custom order system. Customers choose from signature cakes across categories like birthday, wedding, anniversary, and sweets — or they build their own using the custom cake designer.
+
+<CardGroup cols={3}>
+  <Card title="Product Catalog" icon="cake-candles" href="/features/product-catalog">
+    Browse and search hundreds of signature cakes organized by category
+  </Card>
+  <Card title="Custom Cake Builder" icon="paintbrush" href="/features/custom-cake-builder">
+    Design a cake with your choice of base, size, toppings, and personal message
+  </Card>
+  <Card title="Shopping Cart" icon="cart-shopping" href="/features/shopping-cart">
+    Add standard and custom cakes to your cart with live quantity tracking
+  </Card>
+  <Card title="User Accounts" icon="user" href="/features/user-accounts">
+    Register, log in, and manage your profile including address and contact info
+  </Card>
+  <Card title="Order Management" icon="box" href="/features/order-management">
+    Place and track orders with full custom order detail history
+  </Card>
+  <Card title="Architecture" icon="building" href="/architecture/overview">
+    Spring Boot MVC, jOOQ data access, and MySQL via Aiven cloud
+  </Card>
+</CardGroup>
+
+## Quick start
+
+<Steps>
+  <Step title="Clone the repository">
+    Clone the project from GitHub and open it in your IDE.
+
+    ```bash
+    git clone https://github.com/IT25100667/OOP_Project-Custom_Cake_Ordering_System.git
+    cd OOP_Project-Custom_Cake_Ordering_System
+    ```
+  </Step>
+  <Step title="Configure the database">
+    Update `src/main/resources/application.properties` with your MySQL connection details. The project is pre-configured to use an Aiven-hosted MySQL instance.
+  </Step>
+  <Step title="Build and run">
+    Use Maven Wrapper to start the application on port 8081.
+
+    ```bash
+    ./mvnw spring-boot:run
+    ```
+  </Step>
+  <Step title="Open the app">
+    Visit [http://localhost:8081](http://localhost:8081) to see the FAB Cakes storefront with product listings and the custom cake builder.
+  </Step>
+</Steps>

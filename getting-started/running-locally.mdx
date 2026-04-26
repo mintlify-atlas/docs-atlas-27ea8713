@@ -1,0 +1,52 @@
+---
+title: "Run FAB Cakes locally and explore all available routes"
+description: "Start the Spring Boot server with the Maven Wrapper, then visit port 8081 to browse the storefront, product listings, and about pages."
+---
+
+Once your database is running and `application.properties` is configured, starting FAB Cakes is a single command. The embedded Tomcat server starts on port **8081** and serves JSP views at the routes listed below. No separate server installation or WAR deployment is needed.
+
+<Steps>
+  <Step title="Start the application">
+    From the project root, run:
+
+    ```bash
+    ./mvnw spring-boot:run
+    ```
+
+    Maven will compile the project and boot the embedded Tomcat. Watch the console for a line like:
+
+    ```
+    Started CustomCakeSystemApplication in 4.3 seconds (process running for 4.8)
+    ```
+
+    <Tip>
+      The project includes `spring-boot-devtools` as an optional runtime dependency. While devtools is on the classpath, Spring Boot will automatically restart the application whenever compiled class files change — saving you from stopping and restarting manually during development. Trigger a restart by rebuilding the project in your IDE (e.g. **Build → Recompile** in IntelliJ IDEA).
+    </Tip>
+  </Step>
+
+  <Step title="Open the app in your browser">
+    Navigate to [http://localhost:8081](http://localhost:8081). You should see the FAB Cakes home page with the product listing fetched from your MySQL database.
+
+    <Note>
+      If port 8081 is already in use, change `server.port` in `application.properties` to any free port and restart.
+    </Note>
+  </Step>
+
+  <Step title="Explore the available routes">
+    The following GET routes are registered by the application controllers:
+
+    | Route | Controller | Description |
+    | --- | --- | --- |
+    | `GET /` | `HomeController` | Redirects to the home page |
+    | `GET /home` | `HomeController` | Home page — lists all products from the catalog |
+    | `GET /about` | `HomeController` | About page |
+    | `GET /products` | `ProductsController` | Products index — lists registered users (dev view) |
+    | `GET /products/products` | `ProductsController` | Full product listing page |
+
+    All views are resolved to `/WEB-INF/jsp/` as configured in `spring.mvc.view.prefix`.
+  </Step>
+
+  <Step title="Stop the server">
+    Press `Ctrl+C` in the terminal where `./mvnw spring-boot:run` is running to shut down the embedded Tomcat gracefully.
+  </Step>
+</Steps>

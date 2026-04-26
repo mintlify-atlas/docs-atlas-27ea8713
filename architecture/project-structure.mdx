@@ -1,0 +1,114 @@
+---
+title: "FAB Cakes Maven project structure and package layout"
+description: "A guide to the Maven project layout for FAB Cakes: where to find controllers, repositories, DTOs, JSP views, and static assets in the codebase."
+---
+
+FAB Cakes is a standard Maven project built on Spring Boot. Source code lives under `src/main/java`, JSP views under `src/main/webapp/WEB-INF/jsp`, and configuration under `src/main/resources`. The Java side is split between the main `com.example.custom_cake_system` package hierarchy and two top-level packages (`DTOs` and `models`) that hold shared data structures. Understanding this layout makes it easy to locate any piece of functionality—from a route handler to the SQL query behind it.
+
+## Directory tree
+
+```text
+src/
+├── main/
+│   ├── java/
+│   │   ├── com/example/custom_cake_system/
+│   │   │   ├── controllers/
+│   │   │   │   └── ProductsController.java
+│   │   │   ├── data_access/
+│   │   │   │   ├── CategoryRepository.java
+│   │   │   │   ├── OrdersRepository.java
+│   │   │   │   ├── ProductsRepository.java
+│   │   │   │   ├── ShoppingCartRepository.java
+│   │   │   │   └── UsersRepository.java
+│   │   │   ├── config/
+│   │   │   │   └── JooqConfig.java
+│   │   │   ├── utlity/
+│   │   │   │   └── GlobalModelAttributes.java
+│   │   │   ├── HomeController.java
+│   │   │   └── CustomCakeSystemApplication.java
+│   │   ├── DTOs/
+│   │   │   ├── CategoryDTO.java
+│   │   │   ├── CustomOrderInfoDTO.java
+│   │   │   ├── OrderDTO.java
+│   │   │   ├── ProductDTO.java
+│   │   │   ├── ShoppingCartCustomInfoDTO.java
+│   │   │   ├── ShoppingCartItemDTO.java
+│   │   │   └── UserDTO.java
+│   │   └── models/
+│   │       └── Response.java
+│   ├── resources/
+│   │   ├── application.properties
+│   │   └── static/
+│   │       ├── css/
+│   │       │   ├── main.css
+│   │       │   └── styles.css
+│   │       └── js/
+│   │           ├── main.js
+│   │           └── custom-cake.js
+│   └── webapp/
+│       └── WEB-INF/
+│           ├── jsp/
+│           │   ├── home/
+│           │   │   ├── index.jsp
+│           │   │   ├── about.html
+│           │   │   └── contact.html
+│           │   ├── products/
+│           │   │   └── custom-cakes.html
+│           │   └── user/
+│           │       └── profile.html
+│           └── tags/
+│               ├── header.tag
+│               └── styles.tag
+└── pom.xml
+```
+
+## Package responsibilities
+
+<CardGroup cols={2}>
+  <Card title="controllers/" icon="route">
+    Spring MVC `@Controller` classes. Each class maps URL prefixes to handler methods that load data from repositories and return a view name. `HomeController` handles `/` and `/about`; `ProductsController` handles `/products/**`.
+  </Card>
+  <Card title="data_access/" icon="database">
+    Repository classes annotated with `@Repository`. All jOOQ queries live here. Each method accepts or returns a DTO and wraps mutations in a `Response` object. The `DSLContext` bean is constructor-injected.
+  </Card>
+  <Card title="config/" icon="gear">
+    Spring `@Configuration` classes. `JooqConfig` creates the `DSLContext` bean from the auto-configured `DataSource`, specifying `SQLDialect.MYSQL`.
+  </Card>
+  <Card title="utlity/" icon="wrench">
+    Cross-cutting Spring components. `GlobalModelAttributes` is a `@ControllerAdvice` that adds the product category list to every view's model automatically. Note: the package name contains a typo (`utlity`) from the original codebase.
+  </Card>
+  <Card title="DTOs/" icon="arrow-right-arrow-left">
+    Plain Java classes that carry data between the repository and controller layers. Each DTO maps to one database table and provides constructors that accept jOOQ-generated record types, plus a `getRecord()` method for writing back.
+  </Card>
+  <Card title="models/" icon="cube">
+    Shared model classes used across layers. `Response` is the uniform return type for all repository mutation methods, carrying a boolean `status` and an optional error `message`.
+  </Card>
+</CardGroup>
+
+## Key files
+
+| File | Purpose |
+|---|---|
+| `CustomCakeSystemApplication.java` | `@SpringBootApplication` entry point; starts the embedded Tomcat server |
+| `HomeController.java` | Routes `/`, `/home`, and `/about`; loads featured products for the home page |
+| `controllers/ProductsController.java` | Routes `/products` and `/products/products`; loads user and product data |
+| `config/JooqConfig.java` | Declares the `DSLContext` Spring bean with MySQL dialect |
+| `utlity/GlobalModelAttributes.java` | Injects `categories` into every view via `@ControllerAdvice` |
+| `models/Response.java` | Uniform success/error envelope returned by repository write methods |
+| `application.properties` | Datasource URL, view resolver prefix/suffix, JPA dialect, server port |
+
+## Views and static assets
+
+JSP views are stored under `src/main/webapp/WEB-INF/jsp/` and grouped by feature area. Spring's view resolver resolves a logical name like `"home/index"` to the physical file `WEB-INF/jsp/home/index.jsp`.
+
+Reusable JSP tag files in `WEB-INF/tags/` (`header.tag`, `styles.tag`) are shared across views to avoid repeating common markup such as the site header and stylesheet links.
+
+Static assets (CSS and JavaScript) are served directly from `src/main/resources/static/` by Spring Boot's built-in static resource handler. `custom-cake.js` drives the interactive custom cake builder UI.
+
+## Generated sources
+
+jOOQ's Maven plugin (`jooq-codegen-maven`) runs during the `generate-sources` phase and writes type-safe table and record classes to `target/generated-sources/jooq` under the package `com.example.jooq`. These generated files are not committed to source control and must be regenerated whenever the database schema changes.
+
+<Tip>
+  Run `mvn generate-sources` after any schema change to keep the generated jOOQ classes in sync with the database before starting the application.
+</Tip>

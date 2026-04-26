@@ -1,0 +1,66 @@
+{
+  "projectType": "saas",
+  "projectName": "FAB Cakes - Custom Cake Ordering System",
+  "projectDescription": "A Spring Boot web application for browsing and ordering premium cakes, including a custom cake builder that lets customers configure size, toppings, and personal messages.",
+  "theme": "almond",
+  "primaryColor": "#6B1F45",
+  "lightColor": "#FDF8F0",
+  "darkColor": "#3D0F27",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "getting-started/setup", "getting-started/running-locally"]
+          },
+          {
+            "group": "Features",
+            "pages": ["features/product-catalog", "features/custom-cake-builder", "features/shopping-cart", "features/user-accounts", "features/order-management"]
+          },
+          {
+            "group": "Architecture",
+            "pages": ["architecture/overview", "architecture/data-model", "architecture/project-structure"]
+          }
+        ]
+      },
+      {
+        "tab": "Developer Reference",
+        "groups": [
+          {
+            "group": "Backend",
+            "pages": ["reference/repositories", "reference/dtos", "reference/controllers"]
+          },
+          {
+            "group": "Configuration",
+            "pages": ["reference/configuration", "reference/database-setup"]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Product catalog with categories (birthday, wedding, anniversary, sweets)",
+    "Interactive custom cake builder with base selection, size, toppings, and personal message",
+    "Shopping cart with localStorage-based state management",
+    "User account management with employee/customer roles",
+    "Order management with custom order info and status tracking",
+    "Spring Boot MVC architecture with JSP views and jOOQ data access",
+    "MySQL database backend via Aiven cloud"
+  ],
+  "publicApiSurface": [
+    "GET / — Home page with product listings",
+    "GET /about — About page",
+    "GET /products — Products listing page",
+    "ProductsRepository.getProducts() — Fetch all products",
+    "ProductsRepository.getProducts(String searchTerm) — Search products",
+    "ProductsRepository.createProduct(ProductDTO) — Create a product",
+    "UsersRepository.addNewUser(UserDTO) — Register a new user",
+    "UsersRepository.areUserCredentialsValid(String, String) — Authenticate user",
+    "OrdersRepository.createOrders(List<OrderDTO>) — Place orders",
+    "OrdersRepository.getOrders(int userID) — Get orders for a user",
+    "ShoppingCartRepository.insertIntoShoppingCart(ShoppingCartItemDTO) — Add item to cart",
+    "CategoryRepository.getCategories() — Fetch all product categories"
+  ]
+}

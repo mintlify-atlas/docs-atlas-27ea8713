@@ -1,0 +1,95 @@
+---
+title: "Design a custom cake step by step with the cake builder"
+description: "Use the step-by-step custom cake designer to pick a base cake, choose your size, add premium toppings, and include a personal message."
+---
+
+The custom cake builder lets you create a one-of-a-kind cake by walking through four simple steps. You start by selecting a base cake from four preset flavors, then adjust the size, pick optional premium toppings, and optionally write a personal message to be included with the cake. A live order summary panel on the right updates the total price as you make selections, so you always know what you'll pay before adding the item to your cart.
+
+## Builder workflow
+
+<Steps>
+  <Step title="Choose your base cake">
+    The builder presents four preset cake bases to choose from. Click any card to select it — the card highlights with a border to confirm your choice.
+
+    | Base cake | Starting price |
+    |-----------|---------------|
+    | Rich Chocolate Truffle | $50.00 |
+    | Madagascar Vanilla Bean | $45.00 |
+    | Classic Red Velvet | $55.00 |
+    | Black Forest Dream | $52.00 |
+
+    <Note>You must select a base cake before the **Add to Cart** button becomes active.</Note>
+  </Step>
+  <Step title="Select a size">
+    Use the **Cake Size** dropdown to choose how many people your cake needs to serve. The size applies a multiplier to the base price.
+
+    | Size | Serves | Price effect |
+    |------|--------|-------------|
+    | 1 kg | 8–10 people | Base price (×1) |
+    | 1.5 kg | ~15 people | +50% (×1.5) |
+    | 2 kg | 20–25 people | +100% (×2) |
+  </Step>
+  <Step title="Add premium toppings">
+    The **Premium Toppings** dropdown lets you upgrade beyond the default decoration. Any premium topping adds a flat $5.00 to the total.
+
+    | Topping | Additional cost |
+    |---------|----------------|
+    | Standard Decor | Included — no extra charge |
+    | Fresh Mixed Berries | +$5.00 |
+    | Assorted Macarons | +$5.00 |
+    | Edible Gold Leaf Highlights | +$5.00 |
+  </Step>
+  <Step title="Add a message (optional)">
+    Type a personal message in the **Special Message** field — for example, "Happy 30th Birthday Sarah!" The message field accepts up to 40 characters.
+
+    <Tip>Leave the message field blank if you don't need a written dedication on the cake.</Tip>
+  </Step>
+</Steps>
+
+## Live order summary
+
+As you configure your cake, the **Your Order Summary** panel on the right side of the page stays in sync. It shows:
+
+- The selected base cake name
+- The chosen size
+- The topping selection, with the extra charge noted if applicable
+- A preview image of the selected base cake
+- The calculated total price
+
+The total is calculated as: `(basePrice × sizeMultiplier) + toppingPrice`.
+
+For example, a 1.5 kg Classic Red Velvet with Fresh Mixed Berries would be: `($55.00 × 1.5) + $5.00 = $87.50`.
+
+## Adding to cart
+
+Once you've selected a base cake and configured your options, click **Add to Cart** in the summary panel. The item is stored in your browser's local cart as a custom cake entry with a unique ID, and you're redirected to the cart page after a brief confirmation toast.
+
+Custom cake items in the cart carry the following options object alongside the standard cart fields:
+
+```json
+{
+  "id": "custom_1714123456789",
+  "isCustom": true,
+  "title": "Custom Rich Chocolate Truffle",
+  "category": "Custom Cake",
+  "price": 105.00,
+  "customOptions": {
+    "size": "2 kg",
+    "topping": "Assorted Macarons",
+    "message": "Happy Birthday!"
+  }
+}
+```
+
+## Custom order info structure
+
+When a custom cake order is submitted, the individual modifier selections are persisted to the database using the `CustomOrderInfoDTO`. Each modifier choice — such as the size or topping — is stored as a separate row linking the order to a modifier type and its selected value.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | int | Auto-assigned identifier for this custom order info row |
+| `order_id` | int | The parent order this modifier row belongs to |
+| `modifier_id` | int | Identifies the type of modifier (for example, size or topping) |
+| `modifierValueId` | int | Identifies the specific value chosen for that modifier |
+
+<Note>Each custom cake order can have multiple `CustomOrderInfoDTO` rows — one per modifier type selected during the builder flow.</Note>

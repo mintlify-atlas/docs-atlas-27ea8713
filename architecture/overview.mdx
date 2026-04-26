@@ -1,0 +1,105 @@
+---
+title: "FAB Cakes architecture: Spring Boot, jOOQ, and MySQL"
+description: "FAB Cakes uses Spring Boot MVC with JSP views, jOOQ as a type-safe SQL query builder, and a MySQL database. Learn how each layer fits together."
+---
+
+FAB Cakes is a Spring Boot web application structured around three distinct layers: HTTP controllers that handle incoming requests, repository classes that encapsulate all database logic, and jOOQ's `DSLContext` that translates Java method calls into type-safe SQL queries against a MySQL database. Each layer has a single responsibility, making the codebase straightforward to extend and test. The server runs on port `8081` and resolves JSP views from `/WEB-INF/jsp/` using Spring MVC's built-in view resolver.
+
+## Layers at a glance
+
+<CardGroup cols={3}>
+  <Card title="Controllers" icon="arrow-right-to-bracket">
+    Spring MVC `@Controller` classes receive HTTP requests, call repository methods, populate the model, and return a logical view name.
+  </Card>
+  <Card title="Repositories" icon="database">
+    Plain Spring `@Repository` beans hold all jOOQ queries. They accept and return DTOs, and they wrap every mutation in a `Response` object.
+  </Card>
+  <Card title="jOOQ / MySQL" icon="table">
+    A single `DSLContext` bean (configured with `SQLDialect.MYSQL`) executes queries against a MySQL 8 database hosted on Aiven Cloud.
+  </Card>
+</CardGroup>
+
+## Request lifecycle
+
+<Steps>
+  <Step title="Browser sends an HTTP request">
+    A user navigates to a URL such as `/home` or `/products/products`. Spring's `DispatcherServlet` routes the request to the matching `@Controller` method.
+  </Step>
+  <Step title="Controller calls a repository">
+    The controller injects the relevant repository (e.g., `ProductsRepository`, `UsersRepository`) and calls a query method such as `getProducts()` or `getAllUsers()`.
+  </Step>
+  <Step title="Repository executes a jOOQ query">
+    The repository uses the injected `DSLContext` to build a type-safe SQL statement using jOOQ-generated table classes (e.g., `TBL_PRODUCTS`, `TBL_USERS`). Results are mapped directly to DTO instances.
+  </Step>
+  <Step title="jOOQ sends SQL to MySQL">
+    jOOQ compiles the query and sends it over JDBC to the Aiven-hosted MySQL instance (`defaultdb` schema). The result set is returned as jOOQ records and streamed into DTOs.
+  </Step>
+  <Step title="Controller adds data to the model">
+    The controller calls `model.addAttribute(...)` with the DTO list, then returns a logical view name such as `"home/index"`.
+  </Step>
+  <Step title="Spring resolves the JSP view">
+    The `InternalResourceViewResolver` prepends `/WEB-INF/jsp/` and appends `.jsp` to produce the physical path `/WEB-INF/jsp/home/index.jsp`, which is rendered and returned as HTML.
+  </Step>
+</Steps>
+
+## View resolution
+
+Spring MVC's view resolver is configured in `application.properties`:
+
+```properties
+spring.mvc.view.prefix=/WEB-INF/jsp/
+spring.mvc.view.suffix=.jsp
+```
+
+A controller returning the string `"products/products"` maps to `/WEB-INF/jsp/products/products.jsp`. Views are rendered by the embedded Tomcat Jasper JSP engine (`tomcat-embed-jasper`) with JSTL support (`jakarta.servlet.jsp.jstl`).
+
+## jOOQ configuration
+
+`JooqConfig` creates the single application-wide `DSLContext` bean:
+
+```java
+@Configuration
+public class JooqConfig {
+
+    @Bean
+    public DSLContext dslContext(DataSource dataSource) {
+        return DSL.using(dataSource, SQLDialect.MYSQL);
+    }
+}
+```
+
+The `DataSource` is provided automatically by Spring Boot from the `spring.datasource.*` properties. jOOQ's Maven code-generation plugin (`jooq-codegen-maven`) was run against the live database to produce type-safe table and record classes under `com.example.jooq`, which the repositories import statically.
+
+## Cross-cutting concerns
+
+### GlobalModelAttributes
+
+`GlobalModelAttributes` is a `@ControllerAdvice` that runs before every controller method. It calls `CategoryRepository.getCategories()` and binds the result to the `"categories"` model attribute, making product categories available in every JSP view without any per-controller boilerplate.
+
+```java
+@ControllerAdvice
+public class GlobalModelAttributes {
+
+    @ModelAttribute("categories")
+    public List<CategoryDTO> categories() {
+        return categoryRepository.getCategories();
+    }
+}
+```
+
+### Response model
+
+Every repository mutation method returns a `Response` object rather than throwing exceptions up to the controller:
+
+```java
+public class Response {
+    public boolean status = true;  // true = success
+    public String message;         // populated on failure
+}
+```
+
+A no-argument `new Response()` signals success. `new Response(false, ex.getMessage())` signals failure with a reason. This keeps controller error handling uniform across all write operations.
+
+<Note>
+  The database connection (including credentials) is set in `src/main/resources/application.properties`. Do not commit production credentials to version control.
+</Note>

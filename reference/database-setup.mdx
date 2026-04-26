@@ -1,0 +1,170 @@
+---
+title: 'Set up the MySQL database for the FAB Cakes system'
+description: 'Create the defaultdb schema, provision the required tables, and connect the FAB Cakes Spring Boot application to your MySQL server.'
+---
+
+FAB Cakes uses MySQL as its database. The application expects a schema named `defaultdb` containing seven tables that map directly to the jOOQ-generated Java classes the repositories use. This page walks you through creating those tables, forming the JDBC URL, and pointing the app at your MySQL server.
+
+## Prerequisites
+
+- MySQL 8.0 or later running and accessible from your machine.
+- A MySQL user account with `CREATE`, `SELECT`, `INSERT`, `UPDATE`, and `DELETE` privileges on the target schema.
+- The FAB Cakes source code checked out locally.
+
+## JDBC URL format
+
+```text
+jdbc:mysql://<host>:<port>/defaultdb?sslMode=REQUIRED&serverTimezone=UTC&useUnicode=true&characterEncoding=UTF-8
+```
+
+Replace `<host>` and `<port>` with your MySQL server's hostname and port. The `defaultdb` segment is the schema name the application connects to.
+
+<Note>
+  jOOQ generates Java source files from the live database schema at build time. The generated classes land in `target/generated-sources/jooq` under the `com.example.jooq` package. If you change the schema (add columns, rename tables), re-run `mvn generate-sources` to regenerate them before compiling.
+</Note>
+
+## Database setup
+
+<Steps>
+  <Step title="Create the schema">
+    Connect to your MySQL server and create the `defaultdb` schema:
+
+    ```sql
+    CREATE SCHEMA IF NOT EXISTS defaultdb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    USE defaultdb;
+    ```
+  </Step>
+
+  <Step title="Create the required tables">
+    The application's repositories reference seven tables. Create them in `defaultdb`:
+
+    | Table | Purpose |
+    |---|---|
+    | `tbl_users` | Customer and admin accounts |
+    | `tbl_products` | Standard cake products in the catalogue |
+    | `tbl_prod_categories` | Product category labels |
+    | `tbl_cake_orders` | Placed orders |
+    | `tbl_custom_order_info` | Extra details for custom cake orders |
+    | `tbl_shopping_cart_items` | Items in a user's cart |
+    | `tbl_custom_shopping_cart_info` | Custom order details attached to cart items |
+
+    The column names below are derived from the jOOQ-generated record classes and the DTO field mappings in the source. Column names must match exactly — note that `tbl_prod_categories` has a typo (`catgeory_id`) that is present in the live schema.
+
+    ```sql
+    CREATE TABLE tbl_prod_categories (
+        catgeory_id INT AUTO_INCREMENT PRIMARY KEY,
+        category_name VARCHAR(255) NOT NULL
+    );
+
+    CREATE TABLE tbl_users (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        username VARCHAR(255) NOT NULL UNIQUE,
+        password VARCHAR(255) NOT NULL,
+        employee TINYINT(1) NOT NULL DEFAULT 0,
+        email VARCHAR(255),
+        user_address VARCHAR(500),
+        phone_number VARCHAR(50)
+    );
+
+    CREATE TABLE tbl_products (
+        product_id INT AUTO_INCREMENT PRIMARY KEY,
+        product_name VARCHAR(255) NOT NULL,
+        product_description TEXT,
+        product_image VARCHAR(500),
+        product_price DOUBLE,
+        stock_quantity INT,
+        product_category INT,
+        custom_cake TINYINT(1) NOT NULL DEFAULT 0,
+        FOREIGN KEY (product_category) REFERENCES tbl_prod_categories(catgeory_id)
+    );
+
+    CREATE TABLE tbl_cake_orders (
+        order_id INT AUTO_INCREMENT PRIMARY KEY,
+        customer_id INT NOT NULL,
+        product_id INT NOT NULL,
+        quantity INT NOT NULL,
+        date_of_order DATE,
+        order_status INT NOT NULL DEFAULT 0,
+        FOREIGN KEY (customer_id) REFERENCES tbl_users(id),
+        FOREIGN KEY (product_id) REFERENCES tbl_products(product_id)
+    );
+
+    CREATE TABLE tbl_custom_order_info (
+        custom_order_id INT AUTO_INCREMENT PRIMARY KEY,
+        order_id INT NOT NULL,
+        modifier_id INT,
+        modifier_value_id INT,
+        FOREIGN KEY (order_id) REFERENCES tbl_cake_orders(order_id)
+    );
+
+    CREATE TABLE tbl_shopping_cart_items (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        product_id INT NOT NULL,
+        quantity_ordered INT NOT NULL,
+        FOREIGN KEY (user_id) REFERENCES tbl_users(id),
+        FOREIGN KEY (product_id) REFERENCES tbl_products(product_id)
+    );
+
+    CREATE TABLE tbl_custom_shopping_cart_info (
+        custom_order_id INT AUTO_INCREMENT PRIMARY KEY,
+        shopping_cart_item_id INT NOT NULL,
+        modifier_id INT,
+        modifier_value_id INT,
+        FOREIGN KEY (shopping_cart_item_id) REFERENCES tbl_shopping_cart_items(id)
+    );
+    ```
+
+    <Note>
+      The column names above are derived from the jOOQ-generated record classes (`target/generated-sources/jooq`). If you are connecting to a fresh database, run `mvn generate-sources` after creating the schema so the generated Java classes reflect your exact column names and types.
+    </Note>
+  </Step>
+
+  <Step title="Update application.properties">
+    Open `src/main/resources/application.properties` and set the connection details for your MySQL server:
+
+    ```properties
+    spring.datasource.url=jdbc:mysql://<host>:<port>/defaultdb?sslMode=REQUIRED&serverTimezone=UTC&useUnicode=true&characterEncoding=UTF-8
+    spring.datasource.username=your-mysql-user
+    spring.datasource.password=your-mysql-password
+    ```
+
+    Leave all other properties unchanged unless you also need to adjust the server port or view paths.
+  </Step>
+
+  <Step title="Regenerate jOOQ sources">
+    With the schema in place and `application.properties` pointing at your server, generate the jOOQ Java classes from the live schema:
+
+    ```bash
+    mvn generate-sources
+    ```
+
+    The plugin connects to MySQL, introspects `defaultdb`, and writes Java classes to `target/generated-sources/jooq/com/example/jooq/`. These classes are what the repository layer imports.
+  </Step>
+
+  <Step title="Build and run">
+    Compile the application and start the embedded server:
+
+    ```bash
+    mvn spring-boot:run
+    ```
+
+    The app starts on port `8081` by default. Open `http://localhost:8081` in your browser to verify the connection.
+  </Step>
+</Steps>
+
+## Pointing the app at a different MySQL server
+
+To switch from one MySQL server to another — for example, moving from a local instance to a staging server — update only the three datasource properties in `application.properties`:
+
+```properties
+spring.datasource.url=jdbc:mysql://<new-host>:<new-port>/defaultdb?sslMode=REQUIRED&serverTimezone=UTC&useUnicode=true&characterEncoding=UTF-8
+spring.datasource.username=new-user
+spring.datasource.password=new-password
+```
+
+No code changes are needed. Rerun `mvn generate-sources` if the schema on the new server differs from the one the current jOOQ classes were generated from.
+
+<Warning>
+  Do not commit database credentials to version control. Use environment variables or a secrets manager to inject `spring.datasource.url`, `spring.datasource.username`, and `spring.datasource.password` at runtime in shared or production environments.
+</Warning>

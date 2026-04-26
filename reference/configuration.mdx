@@ -1,0 +1,94 @@
+---
+title: 'Configure FAB Cakes application.properties settings'
+description: 'Control the datasource connection, JSP view resolver, Hibernate dialect, and server port for the FAB Cakes Spring Boot application.'
+---
+
+The FAB Cakes application reads all runtime settings from `src/main/resources/application.properties`. This single file controls how the app connects to MySQL, where it finds JSP templates, what port it listens on, and how Hibernate manages the schema. When you deploy to a new environment or run the app locally, this is the only file you need to change.
+
+## Complete application.properties
+
+```properties application.properties
+spring.application.name=custom_cake_system
+spring.datasource.url=jdbc:mysql://<host>:<port>/defaultdb?sslMode=REQUIRED&serverTimezone=UTC&useUnicode=true&characterEncoding=UTF-8
+spring.datasource.username=avnadmin
+spring.datasource.password=your-database-password
+spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
+
+spring.mvc.view.prefix=/WEB-INF/jsp/
+spring.mvc.view.suffix=.jsp
+
+spring.jpa.properties.hibernate.default_catalog=defaultdb
+spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQLDialect
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+
+server.port=8081
+```
+
+<Warning>
+  Never commit real credentials to version control. Replace `spring.datasource.username` and `spring.datasource.password` with environment-specific values before deploying, and use environment variables or a secrets manager in production.
+</Warning>
+
+## Datasource settings
+
+These properties configure the JDBC connection to your MySQL database.
+
+<ParamField path="spring.datasource.url" type="string" required>
+  The full JDBC connection URL. Use this format:
+
+  ```
+  jdbc:mysql://<host>:<port>/defaultdb?sslMode=REQUIRED&serverTimezone=UTC&useUnicode=true&characterEncoding=UTF-8
+  ```
+
+  - `sslMode=REQUIRED` enforces an encrypted connection — required when connecting to managed cloud MySQL instances.
+  - `serverTimezone=UTC` prevents timezone mismatches between the JVM and the database server.
+  - `useUnicode=true&characterEncoding=UTF-8` ensures correct handling of special characters in cake names and descriptions.
+</ParamField>
+
+<ParamField path="spring.datasource.username" type="string" required>
+  The MySQL user account the application connects as. The default in the source project is `avnadmin`.
+</ParamField>
+
+<ParamField path="spring.datasource.password" type="string" required>
+  The password for the MySQL user. Replace this value for each environment.
+</ParamField>
+
+<ParamField path="spring.datasource.driver-class-name" type="string">
+  The fully-qualified JDBC driver class. Always `com.mysql.cj.jdbc.Driver` for MySQL Connector/J.
+</ParamField>
+
+## View resolver settings
+
+Spring MVC uses these two properties to locate JSP templates. A controller returning the logical view name `"home"` will resolve to `/WEB-INF/jsp/home.jsp`.
+
+<ParamField path="spring.mvc.view.prefix" type="string">
+  Directory path prepended to every logical view name. Set to `/WEB-INF/jsp/`.
+</ParamField>
+
+<ParamField path="spring.mvc.view.suffix" type="string">
+  File extension appended to every logical view name. Set to `.jsp`.
+</ParamField>
+
+## JPA and Hibernate settings
+
+<ParamField path="spring.jpa.properties.hibernate.default_catalog" type="string">
+  The MySQL schema (catalog) Hibernate targets. Set to `defaultdb` to match the database created during setup.
+</ParamField>
+
+<ParamField path="spring.jpa.properties.hibernate.dialect" type="string">
+  Hibernate SQL dialect. Use `org.hibernate.dialect.MySQLDialect` for MySQL.
+</ParamField>
+
+<ParamField path="spring.jpa.hibernate.ddl-auto" type="string">
+  Controls schema management on startup. `update` applies any schema changes without dropping existing data. Other options: `none`, `validate`, `create`, `create-drop`.
+</ParamField>
+
+<ParamField path="spring.jpa.show-sql" type="boolean">
+  When `true`, Hibernate prints every SQL statement to the console. Useful during development; set to `false` in production to reduce log noise.
+</ParamField>
+
+## Server settings
+
+<ParamField path="server.port" type="integer">
+  The HTTP port the embedded Tomcat server binds to. Defaults to `8081`. Change this if another process is already using that port.
+</ParamField>

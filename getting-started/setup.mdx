@@ -1,0 +1,106 @@
+---
+title: "Set up FAB Cakes for local development on your machine"
+description: "Install Java 17 and Maven, create a MySQL database, clone the repository, and configure your connection settings before running the app."
+---
+
+Before you can run FAB Cakes on your machine, you need a Java 17 runtime, Maven (or the included Maven Wrapper), and a MySQL database. The application reads all connection details from `application.properties`, so no code changes are required — you configure credentials and the server port in one place.
+
+<Steps>
+  <Step title="Install prerequisites">
+    Make sure the following are installed on your machine:
+
+    - **Java 17** — the project's `pom.xml` targets `java.version` 17. Use [SDKMAN](https://sdkman.io) or your OS package manager to install it.
+    - **Maven 3.x** — only needed if you prefer to use a global `mvn` install. The repository ships an `mvnw` Maven Wrapper so a local install is optional.
+    - **MySQL 8.x** — a running MySQL server that your machine can reach.
+
+    Verify your Java version before continuing:
+
+    ```bash
+    java -version
+    ```
+
+    The output should show `openjdk 17` or a compatible vendor build.
+  </Step>
+
+  <Step title="Clone the repository">
+    Clone the project from GitHub and enter the directory:
+
+    ```bash
+    git clone https://github.com/IT25100667/OOP_Project-Custom_Cake_Ordering_System.git
+    cd OOP_Project-Custom_Cake_Ordering_System
+    ```
+  </Step>
+
+  <Step title="Create the MySQL database">
+    Create a database (schema) for the application. The name can be anything — you will reference it in the JDBC URL:
+
+    ```bash
+    mysql -u root -p
+    ```
+
+    ```sql
+    CREATE DATABASE fab_cakes CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    CREATE USER 'fab_user'@'localhost' IDENTIFIED BY 'your-password';
+    GRANT ALL PRIVILEGES ON fab_cakes.* TO 'fab_user'@'localhost';
+    FLUSH PRIVILEGES;
+    EXIT;
+    ```
+
+    <Note>
+      The application sets `spring.jpa.hibernate.ddl-auto=update`, so Hibernate will create or update the schema tables automatically on first startup.
+    </Note>
+  </Step>
+
+  <Step title="Configure application.properties">
+    Open `src/main/resources/application.properties` and replace the datasource values with your local MySQL connection details:
+
+    ```properties
+    spring.application.name=custom_cake_system
+
+    # --- Database connection ---
+    spring.datasource.url=jdbc:mysql://localhost:3306/fab_cakes?sslMode=DISABLED&serverTimezone=UTC&useUnicode=true&characterEncoding=UTF-8
+    spring.datasource.username=fab_user
+    spring.datasource.password=your-password
+    spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
+
+    # --- JPA / Hibernate ---
+    spring.jpa.properties.hibernate.default_catalog=fab_cakes
+    spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQLDialect
+    spring.jpa.hibernate.ddl-auto=update
+    spring.jpa.show-sql=true
+
+    # --- JSP view resolver ---
+    spring.mvc.view.prefix=/WEB-INF/jsp/
+    spring.mvc.view.suffix=.jsp
+
+    # --- Server ---
+    server.port=8081
+    ```
+
+    The key properties to update for a local setup are:
+
+    | Property | What to change |
+    | --- | --- |
+    | `spring.datasource.url` | Replace the host, port, and database name to match your MySQL instance |
+    | `spring.datasource.username` | Your MySQL user |
+    | `spring.datasource.password` | Your MySQL user's password |
+    | `spring.jpa.properties.hibernate.default_catalog` | The database name (must match the URL) |
+    | `server.port` | Port the embedded Tomcat listens on — defaults to `8081` |
+
+    <Warning>
+      Do not commit real credentials to version control. Consider using environment variable substitution (`${DB_PASSWORD}`) or a `.env` file excluded via `.gitignore` for shared repositories.
+    </Warning>
+  </Step>
+
+  <Step title="Verify the Maven Wrapper is executable">
+    On macOS and Linux, the `mvnw` script must be executable:
+
+    ```bash
+    chmod +x mvnw
+    ```
+
+    Windows users should use `mvnw.cmd` instead of `./mvnw` in all commands.
+  </Step>
+</Steps>
+
+With the database created and `application.properties` updated, your environment is ready. Continue to [Run FAB Cakes locally](/getting-started/running-locally) to start the server.

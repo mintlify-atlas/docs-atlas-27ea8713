@@ -1,0 +1,651 @@
+---
+title: "FAB Cakes data access repository classes reference"
+description: "Five Spring Repository classes backed by jOOQ DSLContext, covering products, users, orders, shopping cart, and categories with full CRUD methods."
+---
+
+Each repository class in FAB Cakes is a Spring-managed `@Repository` bean that receives a jOOQ `DSLContext` through constructor injection. The context is used to build and execute type-safe SQL queries against the MySQL database. All mutating operations return a `Response` object indicating success or failure, and read operations return typed DTO lists or single DTO values.
+
+## Response model
+
+Every write operation returns a `Response` from `models.Response`. It is also used as a short-circuit error carrier when an exception is caught.
+
+<ResponseField name="status" type="boolean" required>
+  `true` when the operation succeeded. Defaults to `true` when constructed with the no-arg constructor.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  Error message populated only when `status` is `false`. `null` on success.
+</ResponseField>
+
+```java
+// Success (no-arg constructor defaults status to true)
+return new Response();
+
+// Failure with message
+return new Response(false, ex.getMessage());
+```
+
+---
+
+## ProductsRepository
+
+Manages the `tbl_products` table. Supports full CRUD and a search overload that filters on name or description.
+
+```java
+@Repository
+public class ProductsRepository {
+    DSLContext _context;
+
+    public ProductsRepository(DSLContext _context) {
+        this._context = _context;
+    }
+    // ...
+}
+```
+
+### Methods
+
+<AccordionGroup>
+  <Accordion title="createProduct(ProductDTO productDTO): Response">
+    Stores a new product row by calling `productDTO.getRecord().store()`, which maps the DTO to a `TblProductsRecord` and inserts it.
+
+    <ParamField path="productDTO" type="ProductDTO" required>
+      The product to insert. The `id` field is excluded from the record unless `getRecord(true)` is used.
+    </ParamField>
+
+    ```java
+    public Response createProduct(ProductDTO productDTO) {
+        try {
+            productDTO.getRecord().store();
+            return new Response(true);
+        } catch (Exception ex) {
+            return new Response(false, ex.getMessage());
+        }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="updateProduct(ProductDTO productDTO): Response">
+    Issues a jOOQ `UPDATE` on `tbl_products` setting all columns from the DTO record, matched by `PRODUCT_ID`.
+
+    <ParamField path="productDTO" type="ProductDTO" required>
+      Updated product data. `productDTO.id` is used as the WHERE clause key.
+    </ParamField>
+
+    ```java
+    public Response updateProduct(ProductDTO productDTO) {
+        try {
+            _context.update(TBL_PRODUCTS)
+                    .set(productDTO.getRecord())
+                    .where(TBL_PRODUCTS.PRODUCT_ID.eq(productDTO.id));
+            return new Response(true);
+        } catch (Exception ex) {
+            return new Response(false, ex.getMessage());
+        }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="deleteProduct(ProductDTO productDTO): Response">
+    Deletes the row in `tbl_products` where `PRODUCT_ID` matches `productDTO.id`.
+
+    <ParamField path="productDTO" type="ProductDTO" required>
+      Only `productDTO.id` is used to identify which row to delete.
+    </ParamField>
+
+    ```java
+    public Response deleteProduct(ProductDTO productDTO) {
+        try {
+            _context.delete(TBL_PRODUCTS)
+                    .where(TBL_PRODUCTS.PRODUCT_ID.eq(productDTO.id));
+            return new Response(true);
+        } catch (Exception ex) {
+            return new Response(false, ex.getMessage());
+        }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="getProducts(): List&lt;ProductDTO&gt;">
+    Selects all rows from `tbl_products` and maps each `TblProductsRecord` to a `ProductDTO` using the record constructor.
+
+    ```java
+    public List<ProductDTO> getProducts() {
+        return _context.selectFrom(TBL_PRODUCTS).stream().toList().stream()
+                .map(x -> new ProductDTO(x)).collect(Collectors.toList());
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="getProducts(String searchTerm): List&lt;ProductDTO&gt;">
+    Returns products whose `PRODUCT_DESCRIPTION` or `PRODUCT_NAME` contains the search term (SQL `LIKE` via jOOQ `.contains()`).
+
+    <ParamField path="searchTerm" type="String" required>
+      Substring to match against both the product name and description columns.
+    </ParamField>
+
+    ```java
+    public List<ProductDTO> getProducts(String searchTerm) {
+        return _context.selectFrom(TBL_PRODUCTS)
+                .where(TBL_PRODUCTS.PRODUCT_DESCRIPTION.contains(searchTerm))
+                .or(TBL_PRODUCTS.PRODUCT_NAME.contains(searchTerm))
+                .stream().toList().stream()
+                .map(x -> new ProductDTO(x)).collect(Collectors.toList());
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## UsersRepository
+
+Manages the `tbl_users` table. Provides credential validation, existence checks, and full CRUD. The `deleteUser` method is overloaded to accept either a numeric ID or a username string.
+
+```java
+@Repository
+public class UsersRepository {
+    DSLContext _context;
+
+    public UsersRepository(DSLContext _context) {
+        this._context = _context;
+    }
+    // ...
+}
+```
+
+### Methods
+
+<AccordionGroup>
+  <Accordion title="getUserDetails(String username): UserDTO">
+    Fetches a single user record by username. The `UserDTO` is constructed with `includePwrd = false`, so the password field is not populated.
+
+    <ParamField path="username" type="String" required>
+      Exact username to look up in `tbl_users`.
+    </ParamField>
+
+    ```java
+    public UserDTO getUserDetails(String username) {
+        return new UserDTO(
+            _context.selectFrom(TBL_USERS)
+                    .where(TBL_USERS.USERNAME.eq(username))
+                    .fetchOne(),
+            false
+        );
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="getAllUsers(): List&lt;UserDTO&gt;">
+    Returns all user rows. Passwords are excluded (`includePwrd = false`).
+
+    ```java
+    public List<UserDTO> getAllUsers() {
+        List<UserDTO> users = new ArrayList<>();
+        for (TblUsersRecord x : _context.selectFrom(TBL_USERS).fetch()) {
+            users.add(new UserDTO(x, false));
+        }
+        return users;
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="doesUserExist(int ID): boolean">
+    Returns `true` if exactly one user row exists with the given ID.
+
+    <ParamField path="ID" type="int" required>
+      Numeric user primary key to check.
+    </ParamField>
+
+    ```java
+    public boolean doesUserExist(int ID) {
+        return _context.selectFrom(TBL_USERS)
+                .where(TBL_USERS.ID.eq(ID))
+                .stream().count() == 1;
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="areUserCredentialsValid(String username, String password): boolean">
+    Returns `true` if a row exists matching both username and password. Passwords are compared in plaintext against the stored value.
+
+    <ParamField path="username" type="String" required>
+      The username to authenticate.
+    </ParamField>
+    <ParamField path="password" type="String" required>
+      The password to match against the stored value.
+    </ParamField>
+
+    ```java
+    public boolean areUserCredentialsValid(String username, String password) {
+        return _context.selectFrom(TBL_USERS)
+                .where(TBL_USERS.USERNAME.eq(username))
+                .and(TBL_USERS.PASSWORD.eq(password))
+                .stream().count() == 1;
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="updateUserDetails(UserDTO user): Response">
+    Updates the `tbl_users` row for `user.id` with all fields from the DTO's jOOQ record.
+
+    <ParamField path="user" type="UserDTO" required>
+      Updated user data. `user.id` is used in the WHERE clause.
+    </ParamField>
+
+    ```java
+    public Response updateUserDetails(UserDTO user) {
+        try {
+            _context.update(TBL_USERS)
+                    .set(user.getRecord())
+                    .where(TBL_USERS.ID.eq(user.id));
+            return new Response();
+        } catch (Exception e) {
+            return new Response(false, e.getMessage());
+        }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="addNewUser(UserDTO user): Response">
+    Inserts a new user row by calling `user.getRecord().store()`.
+
+    <ParamField path="user" type="UserDTO" required>
+      The new user to insert. ID is excluded unless `getRecord(true)` is called.
+    </ParamField>
+
+    ```java
+    public Response addNewUser(UserDTO user) {
+        try {
+            user.getRecord().store();
+            return new Response();
+        } catch (Exception e) {
+            return new Response(false, e.getMessage());
+        }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="deleteUser(int id): Response">
+    Deletes the user row with the matching numeric ID.
+
+    <ParamField path="id" type="int" required>
+      The primary key of the user to delete.
+    </ParamField>
+
+    ```java
+    public Response deleteUser(int id) {
+        try {
+            _context.delete(TBL_USERS).where(TBL_USERS.ID.eq(id));
+            return new Response();
+        } catch (Exception e) {
+            return new Response(false, e.getMessage());
+        }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="deleteUser(String username): Response">
+    Overload that deletes the user row matched by username rather than numeric ID.
+
+    <ParamField path="username" type="String" required>
+      The username of the user to delete.
+    </ParamField>
+
+    ```java
+    public Response deleteUser(String username) {
+        try {
+            _context.delete(TBL_USERS).where(TBL_USERS.USERNAME.eq(username));
+            return new Response();
+        } catch (Exception e) {
+            return new Response(false, e.getMessage());
+        }
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## OrdersRepository
+
+Manages orders across two joined tables: `tbl_cake_orders` and `tbl_custom_order_info`. Read methods use an `INNER JOIN` to hydrate both the order fields and any associated custom order info into a single `OrderDTO`.
+
+<Note>
+  `OrdersRepository` is not annotated with `@Repository` in the source. It must be manually registered as a bean or instantiated directly if used outside of auto-scan scope.
+</Note>
+
+```java
+public class OrdersRepository {
+    private DSLContext _context;
+
+    public OrdersRepository(DSLContext _context) {
+        this._context = _context;
+    }
+    // ...
+}
+```
+
+### Methods
+
+<AccordionGroup>
+  <Accordion title="createOrders(List&lt;OrderDTO&gt; orders): Response">
+    Iterates the list and stores both the cake order record and its custom order info record for each item. All stores are performed in a single try block; a failure on any item returns a failed `Response`.
+
+    <ParamField path="orders" type="List&lt;OrderDTO&gt;" required>
+      List of orders to insert. Each `OrderDTO` must carry a populated `custom_order_info` field.
+    </ParamField>
+
+    ```java
+    public Response createOrders(List<OrderDTO> orders) {
+        try {
+            for (OrderDTO order : orders) {
+                order.getRecord().store();
+                order.custom_order_info.getRecord().store();
+            }
+            return new Response();
+        } catch (Exception ex) {
+            return new Response(false, ex.getMessage());
+        }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="getOrders(): List&lt;OrderDTO&gt;">
+    Returns all orders joined with their custom order info, mapped through the `Record2` constructor on `OrderDTO`.
+
+    ```java
+    public List<OrderDTO> getOrders() {
+        return _context.select(TBL_CAKE_ORDERS, TBL_CUSTOM_ORDER_INFO)
+                .from(TBL_CAKE_ORDERS)
+                .innerJoin(TBL_CAKE_ORDERS)
+                .on(TBL_CUSTOM_ORDER_INFO.ORDER_ID.eq(TBL_CAKE_ORDERS.ORDER_ID))
+                .stream().map(OrderDTO::new).collect(Collectors.toList());
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="getOrders(int userID): List&lt;OrderDTO&gt;">
+    Returns orders for a specific customer, filtered by `CUSTOMER_ID` on the joined result.
+
+    <ParamField path="userID" type="int" required>
+      The customer's user ID to filter orders by.
+    </ParamField>
+
+    ```java
+    public List<OrderDTO> getOrders(int userID) {
+        return _context.select(TBL_CAKE_ORDERS, TBL_CUSTOM_ORDER_INFO)
+                .from(TBL_CAKE_ORDERS)
+                .innerJoin(TBL_CAKE_ORDERS)
+                .on(TBL_CUSTOM_ORDER_INFO.ORDER_ID.eq(TBL_CAKE_ORDERS.ORDER_ID))
+                .where(TBL_CAKE_ORDERS.CUSTOMER_ID.eq(userID))
+                .stream().map(OrderDTO::new).collect(Collectors.toList());
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="deleteOrder(int order_id): Response">
+    Deletes the cake order row with the given order ID. Note that `.execute()` is explicitly called here, unlike the similar deletes in other repositories.
+
+    <ParamField path="order_id" type="int" required>
+      The primary key of the order to delete.
+    </ParamField>
+
+    ```java
+    public Response deleteOrder(int order_id) {
+        try {
+            _context.delete(TBL_CAKE_ORDERS)
+                    .where(TBL_CAKE_ORDERS.ORDER_ID.eq(order_id))
+                    .execute();
+            return new Response();
+        } catch (Exception ex) {
+            return new Response(false, ex.getMessage());
+        }
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## ShoppingCartRepository
+
+Manages the `tbl_shopping_cart_items` and `tbl_custom_shopping_cart_info` tables. Insert and update operations affect both tables atomically within a single try block.
+
+```java
+@Repository
+public class ShoppingCartRepository {
+    DSLContext _context;
+
+    public ShoppingCartRepository(DSLContext _context) {
+        this._context = _context;
+    }
+    // ...
+}
+```
+
+### Methods
+
+<AccordionGroup>
+  <Accordion title="insertIntoShoppingCart(ShoppingCartItemDTO item): Response">
+    Stores the shopping cart item and its custom order info in sequence.
+
+    <ParamField path="item" type="ShoppingCartItemDTO" required>
+      Cart item to insert. Must have a populated `shoppingCartCustomOrderInfoDTO` field.
+    </ParamField>
+
+    ```java
+    public Response insertIntoShoppingCart(ShoppingCartItemDTO item) {
+        try {
+            item.getRecord().store();
+            item.shoppingCartCustomOrderInfoDTO.getRecord().store();
+            return new Response();
+        } catch (Exception ex) {
+            return new Response(false, ex.getMessage());
+        }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="removeFromShoppingCart(int id): Response">
+    Deletes the cart item row matched by the given ID from `tbl_shopping_cart_items`.
+
+    <ParamField path="id" type="int" required>
+      The primary key of the cart item to remove.
+    </ParamField>
+
+    ```java
+    public Response removeFromShoppingCart(int id) {
+        try {
+            _context.delete(TBL_SHOPPING_CART_ITEMS)
+                    .where(TBL_SHOPPING_CART_ITEMS.ID.eq(id));
+            return new Response();
+        } catch (Exception ex) {
+            return new Response(false);
+        }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="updateShoppingCart(ShoppingCartItemDTO item): Response">
+    Updates both the cart item row and its associated custom shopping cart info row.
+
+    <ParamField path="item" type="ShoppingCartItemDTO" required>
+      Updated cart item. The `id` field identifies the cart item row; `shoppingCartCustomOrderInfoDTO.shopping_cart_item_id` identifies the custom info row.
+    </ParamField>
+
+    ```java
+    public Response updateShoppingCart(ShoppingCartItemDTO item) {
+        try {
+            _context.update(TBL_SHOPPING_CART_ITEMS)
+                    .set(item.getRecord())
+                    .where(TBL_SHOPPING_CART_ITEMS.ID.eq(item.id));
+            _context.update(TBL_CUSTOM_SHOPPING_CART_INFO)
+                    .set(item.shoppingCartCustomOrderInfoDTO.getRecord())
+                    .where(TBL_CUSTOM_SHOPPING_CART_INFO.CUSTOM_ORDER_ID
+                            .eq(item.shoppingCartCustomOrderInfoDTO.shopping_cart_item_id));
+            return new Response();
+        } catch (Exception e) {
+            return new Response(false, e.getMessage());
+        }
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## CategoryRepository
+
+Manages the `tbl_prod_categories` table. All three `getCategories` and both `deleteCategory` variants are overloads differentiated by parameter type.
+
+```java
+@Repository
+public class CategoryRepository {
+    DSLContext _context;
+
+    public CategoryRepository(DSLContext _context) {
+        this._context = _context;
+    }
+    // ...
+}
+```
+
+### Methods
+
+<AccordionGroup>
+  <Accordion title="addNewCategory(String name): Response">
+    Inserts a single row into `tbl_prod_categories` with the given category name.
+
+    <ParamField path="name" type="String" required>
+      Display name for the new category.
+    </ParamField>
+
+    ```java
+    public Response addNewCategory(String name) {
+        try {
+            _context.insertInto(TBL_PROD_CATEGORIES)
+                    .columns(TBL_PROD_CATEGORIES.CATEGORY_NAME)
+                    .values(name)
+                    .execute();
+            return new Response();
+        } catch (Exception ex) {
+            return new Response(false, ex.getMessage());
+        }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="updateCategory(int id, String name): Response">
+    Updates the `CATEGORY_NAME` of the row with the matching `CATGEORY_ID`.
+
+    <ParamField path="id" type="int" required>
+      The primary key of the category to update.
+    </ParamField>
+    <ParamField path="name" type="String" required>
+      The new name to set for the category.
+    </ParamField>
+
+    ```java
+    public Response updateCategory(int id, String name) {
+        try {
+            _context.update(TBL_PROD_CATEGORIES)
+                    .set(TBL_PROD_CATEGORIES.CATEGORY_NAME, name)
+                    .where(TBL_PROD_CATEGORIES.CATGEORY_ID.eq(id))
+                    .execute();
+            return new Response();
+        } catch (Exception ex) {
+            return new Response(false, ex.getMessage());
+        }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="deleteCategory(int id): Response">
+    Deletes the category row with the matching numeric ID.
+
+    <ParamField path="id" type="int" required>
+      The primary key of the category to delete.
+    </ParamField>
+
+    ```java
+    public Response deleteCategory(int id) {
+        try {
+            _context.delete(TBL_PROD_CATEGORIES)
+                    .where(TBL_PROD_CATEGORIES.CATGEORY_ID.eq(id))
+                    .execute();
+            return new Response();
+        } catch (Exception ex) {
+            return new Response(false, ex.getMessage());
+        }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="deleteCategory(String name): Response">
+    Overload that deletes the category matched by name rather than ID.
+
+    <ParamField path="name" type="String" required>
+      The exact category name to match for deletion.
+    </ParamField>
+
+    ```java
+    public Response deleteCategory(String name) {
+        try {
+            _context.delete(TBL_PROD_CATEGORIES)
+                    .where(TBL_PROD_CATEGORIES.CATEGORY_NAME.eq(name))
+                    .execute();
+            return new Response();
+        } catch (Exception ex) {
+            return new Response(false, ex.getMessage());
+        }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="getCategories(): List&lt;CategoryDTO&gt;">
+    Returns all category rows mapped to `CategoryDTO` via the record constructor.
+
+    ```java
+    public List<CategoryDTO> getCategories() {
+        return _context.selectFrom(TBL_PROD_CATEGORIES)
+                .stream().toList().stream()
+                .map(x -> new CategoryDTO(x)).collect(Collectors.toList());
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="getCategories(int id): List&lt;CategoryDTO&gt;">
+    Returns categories filtered by numeric ID.
+
+    <ParamField path="id" type="int" required>
+      The category primary key to filter on.
+    </ParamField>
+
+    ```java
+    public List<CategoryDTO> getCategories(int id) {
+        return _context.selectFrom(TBL_PROD_CATEGORIES)
+                .where(TBL_PROD_CATEGORIES.CATGEORY_ID.eq(id))
+                .stream()
+                .map(CategoryDTO::new).collect(Collectors.toList());
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="getCategories(String name): List&lt;CategoryDTO&gt;">
+    Returns categories filtered by exact name match.
+
+    <ParamField path="name" type="String" required>
+      The exact category name to filter on.
+    </ParamField>
+
+    ```java
+    public List<CategoryDTO> getCategories(String name) {
+        return _context.selectFrom(TBL_PROD_CATEGORIES)
+                .where(TBL_PROD_CATEGORIES.CATEGORY_NAME.eq(name))
+                .stream()
+                .map(CategoryDTO::new).collect(Collectors.toList());
+    }
+    ```
+  </Accordion>
+</AccordionGroup>

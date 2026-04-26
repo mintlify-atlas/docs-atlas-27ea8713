@@ -1,0 +1,101 @@
+---
+title: "Add items to your cart and manage your order before checkout"
+description: "Your cart keeps track of standard and custom cake items in your browser, with a live badge count and easy quantity management before checkout."
+---
+
+The shopping cart holds all the items you've selected — both standard catalog cakes and custom-built cakes — before you place your order. Cart state is stored in your browser's `localStorage` under the key `cake_cart`, so items persist between page visits without requiring you to be logged in. A badge on the cart icon in the navbar shows the current total quantity across all items at a glance.
+
+## How the cart works
+
+When the page loads, the site checks whether a `cake_cart` key already exists in `localStorage`. If it doesn't, an empty array is created. Every cart operation reads from and writes back to this array.
+
+<Note>Because the cart lives in your browser's local storage, it is specific to the device and browser you are using. Clearing your browser data will remove your cart.</Note>
+
+## Adding items
+
+<Steps>
+  <Step title="Add a catalog cake">
+    On any product card, click **Add to Cart**. The `addToCart()` function checks whether the product ID already exists in your cart. If it does, the quantity for that item increments by one. If it doesn't, a new entry is added with `quantity: 1`.
+  </Step>
+  <Step title="Add a custom cake">
+    Complete the custom cake builder and click **Add to Cart** in the order summary panel. Custom cakes always create a new cart entry — even if you've built an identical configuration before — because each custom cake is assigned a unique timestamp-based ID (`custom_<timestamp>`). The `isCustom: true` flag prevents accidental quantity merging.
+  </Step>
+  <Step title="See the cart badge update">
+    After adding any item, the cart badge in the navbar updates immediately to reflect the new total quantity. The badge is hidden when the cart is empty and reappears as soon as at least one item is added.
+  </Step>
+</Steps>
+
+## Cart item structure
+
+Each item in the `cake_cart` array uses the following shape:
+
+```json
+{
+  "id": 12,
+  "title": "Madagascar Vanilla Bean",
+  "price": 45.00,
+  "quantity": 2,
+  "addedAt": 1714123456789
+}
+```
+
+For a custom cake, the entry also carries a `customOptions` object and the `isCustom` flag:
+
+```json
+{
+  "id": "custom_1714123456789",
+  "isCustom": true,
+  "title": "Custom Black Forest Dream",
+  "category": "Custom Cake",
+  "price": 57.00,
+  "quantity": 1,
+  "addedAt": 1714123456789,
+  "customOptions": {
+    "size": "1 kg",
+    "topping": "Standard Decor",
+    "message": "Congratulations!"
+  }
+}
+```
+
+## Cart item fields (server-side)
+
+When you proceed to checkout and your cart is submitted, each item is saved to the database as a `ShoppingCartItemDTO`. The fields below represent the persisted record:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | int | Auto-assigned identifier for the cart item row |
+| `user_id` | int | The ID of the logged-in customer who owns the cart |
+| `product_id` | int | The catalog product ID for this item |
+| `quantity_ordered` | int | Number of units of this product in the cart |
+| `shoppingCartCustomOrderInfoDTO` | object | Present only for custom cakes; holds the modifier selections |
+
+### Custom cart info fields
+
+For custom cake items, the nested `ShoppingCartCustomInfoDTO` stores the modifier choices:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | int | Auto-assigned identifier for this custom info row |
+| `shopping_cart_item_id` | int | Links back to the parent cart item |
+| `modifier_id` | int | Identifies the modifier type (size, topping, etc.) |
+| `modifierValueId` | int | Identifies the specific value selected for that modifier |
+
+## Checkout flow
+
+<Steps>
+  <Step title="Review your cart">
+    Open the cart page to see all items, their quantities, and the running total.
+  </Step>
+  <Step title="Adjust quantities">
+    You can update the quantity of any standard catalog item directly on the cart page. Custom cake entries maintain a fixed quantity of one per builder session.
+  </Step>
+  <Step title="Proceed to checkout">
+    When you're ready, proceed to checkout. You must be logged in before your order can be submitted. The cart contents are sent to the server, where each item becomes a `ShoppingCartItemDTO` record linked to your user ID.
+  </Step>
+  <Step title="Place your order">
+    Confirm your order to convert the cart items into formal order records. See [Order management](/features/order-management) for what happens next.
+  </Step>
+</Steps>
+
+<Tip>If you want to save your cart across devices, log in before adding items. Orders are linked to your account once submitted, even though the pre-checkout cart state is browser-local.</Tip>

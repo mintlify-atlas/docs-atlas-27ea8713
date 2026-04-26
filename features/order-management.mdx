@@ -1,0 +1,71 @@
+---
+title: "Place, track, and review your FAB Cakes cake orders"
+description: "Submit your cart as a formal order, receive a confirmation with your order ID, and view the full history of past orders from your profile."
+---
+
+When you're ready to buy, converting your cart into an order is a single action. The system creates one order record per item in your cart, each tied to your account and the product you selected. For custom cakes, the modifier choices you made in the builder — size, topping, and message — are persisted alongside the order so the kitchen has everything it needs to fulfill your exact specification.
+
+## Placing an order
+
+<Steps>
+  <Step title="Review your cart">
+    Open your cart and confirm the items, quantities, and total price are correct before proceeding.
+  </Step>
+  <Step title="Log in">
+    You must be logged in to place an order. If you haven't signed in yet, you'll be directed to the login page. Your cart contents are preserved while you authenticate.
+  </Step>
+  <Step title="Submit the order">
+    Click the checkout or place-order button. The system converts each cart item into an order record linked to your customer ID, with the current date recorded as the order date. The cart is then cleared.
+  </Step>
+  <Step title="Receive your confirmation">
+    Once submitted, your order appears in your order history with a unique order ID and an initial status of **Processing**.
+  </Step>
+</Steps>
+
+## Order fields
+
+Each order in the system has the following fields:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `order_id` | int | Unique identifier for this order |
+| `customer_id` | int | The account ID of the customer who placed the order |
+| `product_id` | int | The catalog product this order is for |
+| `quantity` | int | Number of units ordered |
+| `date_of_order` | LocalDate | The date the order was submitted |
+| `order_status` | int | Numeric status code representing the current fulfillment stage |
+| `custom_order_info` | object | Present for custom cake orders; holds the modifier selections |
+
+## Order statuses
+
+Order status is stored as an integer in the `order_status` column. The profile page UI displays status labels corresponding to these values, with "Processing" shown for orders being prepared and "Delivered" shown for fulfilled orders.
+
+<Note>The exact integer values for each status label are managed by the application. Your order history will display the human-readable label rather than the raw status code.</Note>
+
+## Custom order info
+
+For custom cakes, each modifier choice from the builder is stored as a separate `CustomOrderInfoDTO` row linked to the order. This gives the kitchen a precise record of how your cake was configured.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | int | Auto-assigned identifier for this custom order info row |
+| `order_id` | int | Links this modifier row to its parent order |
+| `modifier_id` | int | Identifies the type of modifier (for example, size or topping category) |
+| `modifierValueId` | int | Identifies the specific value chosen (for example, 1.5 kg or Fresh Mixed Berries) |
+
+A custom cake order with both a size and a topping selection will have two `CustomOrderInfoDTO` rows, one for each modifier.
+
+## Viewing your order history
+
+Your full order history is available from the **Orders** tab on your profile page. Each entry shows:
+
+- Your order ID
+- The date the order was placed
+- The total amount charged
+- The current order status
+
+<Tip>Check your order history after placing an order to confirm it was received. If an order doesn't appear within a few minutes, contact support with your cart details.</Tip>
+
+## Cancelling an order
+
+<Warning>Order cancellation is not currently available through the customer-facing interface. Contact FAB Cakes directly if you need to cancel or modify an order.</Warning>

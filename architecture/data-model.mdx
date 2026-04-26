@@ -1,0 +1,151 @@
+---
+title: "FAB Cakes database schema: all seven MySQL tables explained"
+description: "A reference for all seven MySQL tables in FAB Cakes, their columns, data types, and how orders, products, users, and the cart relate."
+---
+
+FAB Cakes stores all persistent data in a MySQL database (`defaultdb`) hosted on Aiven Cloud. There are seven tables covering products, users, orders, custom cake configuration, the shopping cart, and product categories. jOOQ generates a type-safe Java class for each table at build time; the repositories import these generated classes to write compile-checked queries instead of raw SQL strings.
+
+## Tables
+
+### tbl_products
+
+Stores every cake and product available in the shop. The `custom_cake` flag distinguishes standard products from customisable cakes that carry modifier data.
+
+| Column | Type | Notes |
+|---|---|---|
+| `product_id` | INT (PK) | Auto-increment primary key |
+| `product_name` | VARCHAR | Display name |
+| `stock_quantity` | INT | Units currently in stock |
+| `product_image` | VARCHAR | Image filename or path |
+| `product_description` | VARCHAR | Free-text description, used for search |
+| `product_price` | DOUBLE | Price per unit |
+| `product_category` | INT (FK) | References `tbl_prod_categories.catgeory_id` |
+| `custom_cake` | TINYINT(1) | `1` if the product supports custom modifiers |
+
+---
+
+### tbl_users
+
+Holds customer and employee accounts. The `employee` flag distinguishes staff from customers; the password is stored as a plain string and excluded from most DTO mappings unless explicitly requested.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | INT (PK) | Auto-increment primary key |
+| `username` | VARCHAR | Unique login name |
+| `password` | VARCHAR | Credential (excluded from `UserDTO` by default) |
+| `employee` | TINYINT(1) | `1` for staff accounts |
+| `email` | VARCHAR | Contact email |
+| `user_address` | VARCHAR | Delivery address |
+| `phone_number` | VARCHAR | Contact phone |
+
+---
+
+### tbl_cake_orders
+
+Records each placed order. One order row links a customer to a product with quantity and status tracking.
+
+| Column | Type | Notes |
+|---|---|---|
+| `order_id` | INT (PK) | Auto-increment primary key |
+| `customer_id` | INT (FK) | References `tbl_users.id` |
+| `product_id` | INT (FK) | References `tbl_products.product_id` |
+| `quantity` | INT | Number of units ordered |
+| `date_of_order` | DATE | Date the order was placed |
+| `order_status` | INT | Numeric status code (e.g., pending, fulfilled) |
+
+---
+
+### tbl_custom_order_info
+
+Stores the modifier selections for a custom cake order. Each row links an order to one modifier and the chosen value for that modifier, so a single order can have multiple rows here.
+
+| Column | Type | Notes |
+|---|---|---|
+| `custom_order_id` | INT (PK) | Auto-increment primary key |
+| `order_id` | INT (FK) | References `tbl_cake_orders.order_id` |
+| `modifier_id` | INT | Identifies the customisation option (e.g., flavour, tier) |
+| `modifier_value_id` | INT | Identifies the selected value for that option |
+
+---
+
+### tbl_shopping_cart_items
+
+Represents items a user has added to their cart before placing an order. Each row is one cart line.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | INT (PK) | Auto-increment primary key |
+| `user_id` | INT (FK) | References `tbl_users.id` |
+| `product_id` | INT (FK) | References `tbl_products.product_id` |
+| `quantity_ordered` | INT | Quantity the user intends to buy |
+
+---
+
+### tbl_custom_shopping_cart_info
+
+Mirrors `tbl_custom_order_info` but for cart items rather than placed orders. Stores the modifier selections while the item is still in the cart.
+
+| Column | Type | Notes |
+|---|---|---|
+| `custom_order_id` | INT (PK) | Auto-increment primary key |
+| `shopping_cart_item_id` | INT (FK) | References `tbl_shopping_cart_items.id` |
+| `modifier_id` | INT | Identifies the customisation option |
+| `modifier_value_id` | INT | Identifies the selected value |
+
+---
+
+### tbl_prod_categories
+
+A lookup table of product categories displayed in the navigation. Every view receives the full category list via `GlobalModelAttributes`.
+
+| Column | Type | Notes |
+|---|---|---|
+| `catgeory_id` | INT (PK) | Auto-increment primary key (note: typo in column name is in the schema) |
+| `category_name` | VARCHAR | Human-readable label shown in the UI |
+
+<Note>
+  `catgeory_id` is the actual column name in the database (a typo from the original schema). The jOOQ-generated field is `TBL_PROD_CATEGORIES.CATGEORY_ID`. Do not rename it without a database migration and a jOOQ regeneration.
+</Note>
+
+---
+
+## Relationships
+
+The diagram below shows how the tables reference each other:
+
+```
+tbl_prod_categories
+  └── tbl_products.product_category → tbl_prod_categories.catgeory_id
+
+tbl_users
+  ├── tbl_cake_orders.customer_id → tbl_users.id
+  └── tbl_shopping_cart_items.user_id → tbl_users.id
+
+tbl_products
+  ├── tbl_cake_orders.product_id → tbl_products.product_id
+  └── tbl_shopping_cart_items.product_id → tbl_products.product_id
+
+tbl_cake_orders
+  └── tbl_custom_order_info.order_id → tbl_cake_orders.order_id
+
+tbl_shopping_cart_items
+  └── tbl_custom_shopping_cart_info.shopping_cart_item_id → tbl_shopping_cart_items.id
+```
+
+## DTO mapping
+
+Each table has a corresponding DTO in the `DTOs` package. DTOs are constructed from jOOQ-generated record objects returned by queries, and they expose a `getRecord()` method to convert back when writing to the database.
+
+| Table | DTO | Repository |
+|---|---|---|
+| `tbl_products` | `ProductDTO` | `ProductsRepository` |
+| `tbl_users` | `UserDTO` | `UsersRepository` |
+| `tbl_cake_orders` | `OrderDTO` | `OrdersRepository` |
+| `tbl_custom_order_info` | `CustomOrderInfoDTO` | `OrdersRepository` |
+| `tbl_shopping_cart_items` | `ShoppingCartItemDTO` | `ShoppingCartRepository` |
+| `tbl_custom_shopping_cart_info` | `ShoppingCartCustomInfoDTO` | `ShoppingCartRepository` |
+| `tbl_prod_categories` | `CategoryDTO` | `CategoryRepository` |
+
+<Tip>
+  After any schema change, re-run the jOOQ Maven code generation goal (`mvn generate-sources`) so that the generated table and record classes stay in sync with the database.
+</Tip>

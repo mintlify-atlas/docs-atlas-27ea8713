@@ -1,0 +1,395 @@
+---
+title: "FAB Cakes DTO classes: fields and jOOQ record mapping"
+description: "Seven DTO classes that carry data between the jOOQ data layer and Spring MVC controllers, with fields mapped directly from MySQL table records."
+---
+
+DTOs in FAB Cakes are plain Java classes that serve as the boundary between jOOQ-generated table records and the rest of the application. Each DTO provides two key integration points: a constructor that accepts a jOOQ record for hydrating from a query result, and a `getRecord()` method that produces a jOOQ record ready to be stored or used in an update statement. All fields are `public` except for `UserDTO.password`, which is `private` to prevent accidental exposure.
+
+## ProductDTO
+
+Maps to `tbl_products` via `TblProductsRecord`. Used by `ProductsRepository` for all product CRUD operations and passed to views as the primary product model.
+
+### Fields
+
+<ResponseField name="id" type="int">
+  Primary key. Mapped from `PRODUCT_ID`. Excluded from `getRecord()` by default; pass `getRecord(true)` to include it.
+</ResponseField>
+
+<ResponseField name="name" type="String">
+  Display name of the product. Mapped from `PRODUCT_NAME`.
+</ResponseField>
+
+<ResponseField name="quantity" type="int">
+  Mapped from `STOCK_QUANTITY` on read. Represents the quantity field exposed to callers.
+</ResponseField>
+
+<ResponseField name="image" type="String">
+  Path or URL of the product image. Mapped from `PRODUCT_IMAGE`.
+</ResponseField>
+
+<ResponseField name="description" type="String">
+  Product description text. Mapped from `PRODUCT_DESCRIPTION`. Searched by `getProducts(String searchTerm)`.
+</ResponseField>
+
+<ResponseField name="price" type="Double">
+  Product price. Mapped from `PRODUCT_PRICE`.
+</ResponseField>
+
+<ResponseField name="stockQuantity" type="int">
+  Current stock level. Also mapped from `STOCK_QUANTITY` and written back on `getRecord()`.
+</ResponseField>
+
+<ResponseField name="productCategory" type="int">
+  Foreign key referencing a category in `tbl_prod_categories`. Mapped from `PRODUCT_CATEGORY`.
+</ResponseField>
+
+<ResponseField name="customCake" type="boolean">
+  Whether the product is a custom cake. Mapped from `CUSTOM_CAKE`.
+</ResponseField>
+
+### Constructors and record mapping
+
+<CodeGroup>
+
+```java From jOOQ record
+// Used by ProductsRepository.getProducts()
+ProductDTO dto = new ProductDTO(tblProductsRecord);
+```
+
+```java Manual construction
+ProductDTO dto = new ProductDTO(
+    0,          // id
+    "Vanilla Sponge",
+    1,          // quantity
+    "/images/vanilla.jpg",
+    "Classic vanilla sponge with buttercream",
+    18.50,
+    10,         // stockQuantity
+    2,          // productCategory
+    false       // customCake
+);
+```
+
+```java getRecord() usage
+// Exclude ID (for INSERT)
+TblProductsRecord record = dto.getRecord();
+record.store();
+
+// Include ID (for UPDATE)
+TblProductsRecord recordWithId = dto.getRecord(true);
+```
+
+</CodeGroup>
+
+---
+
+## UserDTO
+
+Maps to `tbl_users` via `TblUsersRecord`. The `password` field is declared `private` and is only populated when `includePwrd = true` is passed to the record constructor.
+
+### Fields
+
+<ResponseField name="id" type="int">
+  Primary key. Mapped from `ID`.
+</ResponseField>
+
+<ResponseField name="username" type="String">
+  Login username. Mapped from `USERNAME`.
+</ResponseField>
+
+<ResponseField name="password" type="String">
+  **Private.** Only populated when constructing with `new UserDTO(record, true)`. Access via `getPassword()` / `setPassword()`.
+</ResponseField>
+
+<ResponseField name="employee" type="boolean">
+  Whether the user is an employee. Mapped from `EMPLOYEE`.
+</ResponseField>
+
+<ResponseField name="email" type="String">
+  User email address. Mapped from `EMAIL`.
+</ResponseField>
+
+<ResponseField name="user_address" type="String">
+  User's postal address. Mapped from `USER_ADDRESS`.
+</ResponseField>
+
+<ResponseField name="phone_number" type="String">
+  User's phone number. Mapped from `PHONE_NUMBER`.
+</ResponseField>
+
+### Constructors and record mapping
+
+<CodeGroup>
+
+```java From jOOQ record (password excluded)
+// Used by UsersRepository.getUserDetails() and getAllUsers()
+UserDTO dto = new UserDTO(tblUsersRecord, false);
+```
+
+```java From jOOQ record (password included)
+UserDTO dto = new UserDTO(tblUsersRecord, true);
+String pw = dto.getPassword();
+```
+
+```java getRecord() usage
+// Exclude ID (for INSERT)
+TblUsersRecord record = user.getRecord();
+record.store();
+
+// Include ID (for UPDATE)
+TblUsersRecord recordWithId = user.getRecord(true);
+```
+
+</CodeGroup>
+
+<Note>
+  `UserDTO.password` has no corresponding public field. Always use `getPassword()` and `setPassword()` to access it.
+</Note>
+
+---
+
+## OrderDTO
+
+Maps to a joined result of `tbl_cake_orders` and `tbl_custom_order_info`. The main record constructor accepts a `Record2` produced by jOOQ's `select(TBL_CAKE_ORDERS, TBL_CUSTOM_ORDER_INFO)` query.
+
+### Fields
+
+<ResponseField name="order_id" type="int">
+  Primary key of the order. Mapped from `ORDER_ID`.
+</ResponseField>
+
+<ResponseField name="customer_id" type="int">
+  Foreign key referencing the ordering user. Mapped from `CUSTOMER_ID`.
+</ResponseField>
+
+<ResponseField name="product_id" type="int">
+  Foreign key referencing the ordered product. Mapped from `PRODUCT_ID`.
+</ResponseField>
+
+<ResponseField name="quantity" type="int">
+  Quantity ordered. Mapped from `QUANTITY`.
+</ResponseField>
+
+<ResponseField name="date_of_order" type="LocalDate">
+  Date the order was placed. Mapped from `DATE_OF_ORDER`.
+</ResponseField>
+
+<ResponseField name="order_status" type="int">
+  Numeric status code representing the current order state. Mapped from `ORDER_STATUS`.
+</ResponseField>
+
+<ResponseField name="custom_order_info" type="CustomOrderInfoDTO">
+  Nested DTO populated from `tbl_custom_order_info` when the order is fetched via the joined query.
+</ResponseField>
+
+### Constructors and record mapping
+
+<CodeGroup>
+
+```java From joined jOOQ record (used by OrdersRepository)
+// record is a Record2<TblCakeOrdersRecord, TblCustomOrderInfoRecord>
+OrderDTO dto = new OrderDTO(record);
+// dto.custom_order_info is populated from component2()
+```
+
+```java From single table record
+OrderDTO dto = new OrderDTO(tblCakeOrdersRecord);
+// dto.custom_order_info will be null
+```
+
+```java getRecord() usage
+// Produces a TblCakeOrdersRecord for INSERT
+TblCakeOrdersRecord record = order.getRecord();
+record.store();
+```
+
+</CodeGroup>
+
+---
+
+## CustomOrderInfoDTO
+
+Maps to `tbl_custom_order_info`. Embedded inside `OrderDTO.custom_order_info` when orders are fetched with the joined query.
+
+### Fields
+
+<ResponseField name="id" type="int">
+  Primary key. Mapped from `CUSTOM_ORDER_ID`. Excluded from `getRecord()` unless `getRecord(true)` is called.
+</ResponseField>
+
+<ResponseField name="order_id" type="int">
+  Foreign key referencing the parent order. Mapped from `ORDER_ID`.
+</ResponseField>
+
+<ResponseField name="modifier_id" type="int">
+  ID of the cake modifier applied. Mapped from `MODIFIER_ID`.
+</ResponseField>
+
+<ResponseField name="modifierValueId" type="int">
+  ID of the specific modifier value chosen. Mapped from `MODIFIER_VALUE_ID`.
+</ResponseField>
+
+### Constructors and record mapping
+
+<CodeGroup>
+
+```java From jOOQ record
+CustomOrderInfoDTO dto = new CustomOrderInfoDTO(tblCustomOrderInfoRecord);
+```
+
+```java Manual construction (without ID)
+CustomOrderInfoDTO dto = new CustomOrderInfoDTO(
+    orderId,        // order_id
+    modifierId,     // modifier_id
+    modifierValueId
+);
+```
+
+```java getRecord() usage
+// Exclude ID (for INSERT)
+TblCustomOrderInfoRecord record = dto.getRecord();
+record.store();
+
+// Include ID
+TblCustomOrderInfoRecord recordWithId = dto.getRecord(true);
+```
+
+</CodeGroup>
+
+---
+
+## ShoppingCartItemDTO
+
+Maps to a joined result of `tbl_shopping_cart_items` and `tbl_custom_shopping_cart_info`. The record constructor accepts a `Record2` pairing the two table records.
+
+### Fields
+
+<ResponseField name="id" type="int">
+  Primary key of the cart item. Mapped from `ID`.
+</ResponseField>
+
+<ResponseField name="user_id" type="int">
+  Foreign key referencing the cart owner. Mapped from `USER_ID`.
+</ResponseField>
+
+<ResponseField name="product_id" type="int">
+  Foreign key referencing the product in the cart. Mapped from `PRODUCT_ID`.
+</ResponseField>
+
+<ResponseField name="quantity_ordered" type="int">
+  Quantity of the product added to the cart. Mapped from `QUANTITY_ORDERED`.
+</ResponseField>
+
+<ResponseField name="shoppingCartCustomOrderInfoDTO" type="ShoppingCartCustomInfoDTO">
+  Nested DTO populated from `tbl_custom_shopping_cart_info` when the item is fetched via the joined query.
+</ResponseField>
+
+### Constructors and record mapping
+
+<CodeGroup>
+
+```java From joined jOOQ record
+// record is a Record2<TblShoppingCartItemsRecord, TblCustomShoppingCartInfoRecord>
+ShoppingCartItemDTO dto = new ShoppingCartItemDTO(record);
+// dto.shoppingCartCustomOrderInfoDTO is populated from component2()
+```
+
+```java Manual construction
+ShoppingCartItemDTO dto = new ShoppingCartItemDTO(
+    0,                          // id
+    userId,
+    productId,
+    quantity,
+    customInfoDTO               // ShoppingCartCustomInfoDTO
+);
+```
+
+```java getRecord() usage
+TblShoppingCartItemsRecord record = item.getRecord();
+record.store();
+```
+
+</CodeGroup>
+
+---
+
+## ShoppingCartCustomInfoDTO
+
+Maps to `tbl_custom_shopping_cart_info`. Embedded inside `ShoppingCartItemDTO.shoppingCartCustomOrderInfoDTO`. Mirrors the structure of `CustomOrderInfoDTO` but targets the shopping cart custom info table.
+
+### Fields
+
+<ResponseField name="id" type="int">
+  Primary key. Mapped from `CUSTOM_ORDER_ID`.
+</ResponseField>
+
+<ResponseField name="shopping_cart_item_id" type="int">
+  Foreign key referencing the parent cart item. Mapped from `SHOPPING_CART_ITEM_ID`. Used as the WHERE key in `ShoppingCartRepository.updateShoppingCart()`.
+</ResponseField>
+
+<ResponseField name="modifier_id" type="int">
+  ID of the modifier applied. Mapped from `MODIFIER_ID`.
+</ResponseField>
+
+<ResponseField name="modifierValueId" type="int">
+  ID of the modifier value chosen. Mapped from `MODIFIER_VALUE_ID`.
+</ResponseField>
+
+### Constructors and record mapping
+
+<CodeGroup>
+
+```java From jOOQ record
+ShoppingCartCustomInfoDTO dto = new ShoppingCartCustomInfoDTO(tblCustomShoppingCartInfoRecord);
+```
+
+```java Manual construction (without ID)
+ShoppingCartCustomInfoDTO dto = new ShoppingCartCustomInfoDTO(
+    shoppingCartItemId,
+    modifierId,
+    modifierValueId
+);
+```
+
+```java getRecord() usage
+TblCustomShoppingCartInfoRecord record = dto.getRecord();
+record.store();
+```
+
+</CodeGroup>
+
+---
+
+## CategoryDTO
+
+Maps to `tbl_prod_categories` via `TblProdCategoriesRecord`. The simplest DTO in the system, with only two fields.
+
+### Fields
+
+<ResponseField name="id" type="Integer">
+  Primary key. Mapped from `CATGEORY_ID` (note the typo in the generated jOOQ column name reflects the database column name).
+</ResponseField>
+
+<ResponseField name="name" type="String">
+  Display name of the category. Mapped from `CATEGORY_NAME`.
+</ResponseField>
+
+### Constructors and record mapping
+
+<CodeGroup>
+
+```java From jOOQ record (used by CategoryRepository)
+CategoryDTO dto = new CategoryDTO(tblProdCategoriesRecord);
+// dto.id   = x.getCatgeoryId()
+// dto.name = x.getCategoryName()
+```
+
+```java Manual construction
+CategoryDTO dto = new CategoryDTO(1, "Birthday Cakes");
+```
+
+</CodeGroup>
+
+<Tip>
+  `CategoryDTO` does not implement a `getRecord()` method. `CategoryRepository` writes categories using direct jOOQ DSL (`insertInto`, `update`) rather than the record-store pattern used by other repositories.
+</Tip>

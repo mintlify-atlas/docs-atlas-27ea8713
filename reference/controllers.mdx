@@ -1,0 +1,174 @@
+---
+title: "FAB Cakes Spring MVC controllers and all HTTP routes"
+description: "Two Spring Controller classes defining the HTTP routes for FAB Cakes, the JSP views they render, and the model attributes each endpoint provides."
+---
+
+FAB Cakes uses Spring MVC with JSP view resolution. All views are resolved from `/WEB-INF/jsp/` with a `.jsp` suffix appended to the logical view name returned by each handler method. Two controllers handle the current routes: `HomeController` for the root and about pages, and `ProductsController` for the products section. Both controllers depend on `ProductsRepository` and `UsersRepository` injected through their constructors.
+
+## View resolution
+
+The `InternalResourceViewResolver` resolves logical view names returned by controller methods as follows:
+
+```
+"home/index"  →  /WEB-INF/jsp/home/index.jsp
+"home/about"  →  /WEB-INF/jsp/home/about.jsp
+"products/index"    →  /WEB-INF/jsp/products/index.jsp
+"products/products" →  /WEB-INF/jsp/products/products.jsp
+```
+
+## GlobalModelAttributes
+
+A `@ControllerAdvice` class named `GlobalModelAttributes` injects a `categories` attribute into every `Model` automatically before any handler method runs. This means all JSP views can access the full category list without each controller needing to load it manually.
+
+<Note>
+  You do not need to add `categories` to the model inside individual controller methods. It is always present.
+</Note>
+
+---
+
+## HomeController
+
+Handles the root URL mappings `""` and `"/"`. Contains two handler methods covering the home page and the about page.
+
+```java
+@RequestMapping({"", "/"})
+@Controller
+public class HomeController {
+
+    private ProductsRepository productsRepository;
+    private UsersRepository usersRepository;
+
+    public HomeController(ProductsRepository productsRepository,
+                          UsersRepository usersRepository) {
+        this.productsRepository = productsRepository;
+        this.usersRepository = usersRepository;
+    }
+    // ...
+}
+```
+
+### Endpoints
+
+<AccordionGroup>
+  <Accordion title="GET /home, GET /, GET &quot;&quot; → home/index">
+    Loads all products from `ProductsRepository` and adds them to the model under the key `"products"`, then renders the home index view.
+
+    **Model attributes**
+
+    <ResponseField name="products" type="List&lt;ProductDTO&gt;">
+      Full list of all products returned by `productsRepository.getProducts()`.
+    </ResponseField>
+
+    **Returns:** logical view name `"home/index"` → `/WEB-INF/jsp/home/index.jsp`
+
+    ```java
+    @GetMapping({"/home", "", "/"})
+    public String Home(Model model) {
+        List<ProductDTO> products = productsRepository.getProducts();
+        model.addAttribute("products", products);
+        return "home/index";
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="GET /about, GET /about/ → home/about">
+    Renders the about page. No additional model attributes are added beyond what `GlobalModelAttributes` provides.
+
+    **Returns:** logical view name `"home/about"` → `/WEB-INF/jsp/home/about.jsp`
+
+    ```java
+    @GetMapping({"/about", "/about/"})
+    public String About(Model model) {
+        return "home/about";
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## ProductsController
+
+Handles all routes under `/products`. Contains two handler methods: one that loads a users list (despite living on the products controller), and one that loads the products list.
+
+```java
+@RequestMapping("/products")
+@Controller
+public class ProductsController {
+
+    private ProductsRepository productsRepository;
+    private UsersRepository usersRepository;
+
+    public ProductsController(ProductsRepository productsRepository,
+                               UsersRepository usersRepository) {
+        this.productsRepository = productsRepository;
+        this.usersRepository = usersRepository;
+    }
+    // ...
+}
+```
+
+### Endpoints
+
+<AccordionGroup>
+  <Accordion title="GET /products, GET /products/hello → products/index">
+    Loads all users from `UsersRepository` and adds them to the model under the key `"users"`, then renders the products index view.
+
+    **Model attributes**
+
+    <ResponseField name="users" type="List&lt;UserDTO&gt;">
+      Full list of all users returned by `usersRepository.getAllUsers()`. Passwords are excluded (`includePwrd = false`).
+    </ResponseField>
+
+    **Returns:** logical view name `"products/index"` → `/WEB-INF/jsp/products/index.jsp`
+
+    ```java
+    @GetMapping({"", "/hello"})
+    public String getUsers(Model model) {
+        List<UserDTO> userDetails = usersRepository.getAllUsers();
+        model.addAttribute("users", userDetails);
+        return "products/index";
+    }
+    ```
+
+    <Tip>
+      The method name `getUsers` and the fact that it loads a users list on the `/products` controller appears to be a development artefact. The view rendered is `products/index`, not a users-specific view.
+    </Tip>
+  </Accordion>
+
+  <Accordion title="GET /products/products → products/products">
+    Loads all products from `ProductsRepository` and adds them to the model under the key `"products"`, then renders the products listing view.
+
+    **Model attributes**
+
+    <ResponseField name="products" type="List&lt;ProductDTO&gt;">
+      Full list of all products returned by `productsRepository.getProducts()`.
+    </ResponseField>
+
+    **Returns:** logical view name `"products/products"` → `/WEB-INF/jsp/products/products.jsp`
+
+    ```java
+    @GetMapping("/products")
+    public String getProducts(Model model) {
+        List<ProductDTO> products = productsRepository.getProducts();
+        model.addAttribute("products", products);
+        return "products/products";
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Route summary
+
+| Method | Path               | Controller method                   | View                   | Model attributes    |
+| ------ | ------------------ | ----------------------------------- | ---------------------- | ------------------- |
+| GET    | `/`                | `HomeController.Home`               | `home/index`           | `products`, `categories` |
+| GET    | `""`               | `HomeController.Home`               | `home/index`           | `products`, `categories` |
+| GET    | `/home`            | `HomeController.Home`               | `home/index`           | `products`, `categories` |
+| GET    | `/about`           | `HomeController.About`              | `home/about`           | `categories`        |
+| GET    | `/about/`          | `HomeController.About`              | `home/about`           | `categories`        |
+| GET    | `/products`        | `ProductsController.getUsers`       | `products/index`       | `users`, `categories` |
+| GET    | `/products/hello`  | `ProductsController.getUsers`       | `products/index`       | `users`, `categories` |
+| GET    | `/products/products` | `ProductsController.getProducts`  | `products/products`    | `products`, `categories` |
